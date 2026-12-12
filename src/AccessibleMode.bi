@@ -28,6 +28,13 @@ Declare Sub AccessibleShowHelp ()
 Dim Shared accessibleScheduleReading%, accessibleScheduleReadFailed%
 Dim Shared accessibleScheduleReturnMain
 Dim Shared accessibleScheduleRangeActive%
+Dim Shared accessibleCompilingStats%
+Declare Function AccessibleStatsRead$ (path$)
+Declare Function AccessibleStatsWrite% (path$, bytes$)
+Declare Function AccessibleStatsSnapshot$ (filePath$, contents$)
+Declare Function AccessibleStageStats$ (filePath$, before$, after$, resetStats%)
+Declare Function AccessibleCommitSchedule% (filePath$, contents$, updated$, resetStats%)
+Declare Function AccessibleStatsValid% (folder$, teamIdx)
 Declare Sub AccessiblePlayScheduleRange (filePath$, contents$)
 Dim Shared accessibleScheduledGame%, accessibleScheduledComplete%, accessibleScheduledRecord$
 Declare Sub AccessiblePlayScheduledGame (filePath$, contents$, gameNumber)

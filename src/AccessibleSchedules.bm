@@ -286,6 +286,7 @@ Sub AccessibleResetSchedule (filePath$, contents$)
     Print "Reset Scores for "; GetFileBaseName$(filePath$)
     Print "This marks all "; LTrim$(Str$(Len(contents$) / SCHEDULE_SIZE_BYTES)); " games in this schedule as unplayed."
     Print "It saves to this same file. Previous results will no longer appear as completed games."
+    Print "This also starts this schedule's season statistics over. Previous statistics are retained as checkpoints."
     Print "Teams, dates, game settings, and other schedule files stay unchanged."
     Do
         Print "1. Confirm reset and save."
@@ -302,29 +303,7 @@ Sub AccessibleResetSchedule (filePath$, contents$)
     For gameNumber = 1 To Len(reset$) / SCHEDULE_SIZE_BYTES
         Mid$(reset$, CLng(gameNumber - 1) * SCHEDULE_SIZE_BYTES + 27, 2) = MKI$(0)
     Next
-    savedOK = 0
-    accessibleScheduleReadFailed% = 0: accessibleScheduleReading% = 1
-    If _FileExists(filePath$) Then
-        handle = FreeFile
-        Open filePath$ For Binary Access Read Write Lock Read Write As #handle
-        If accessibleScheduleReadFailed% = 0 Then
-            If LOF(handle) = Len(contents$) Then
-                current$ = Space$(Len(contents$))
-                Get #handle, 1, current$
-                If accessibleScheduleReadFailed% = 0 And current$ = contents$ Then
-                    Put #handle, 1, reset$
-                    If accessibleScheduleReadFailed% = 0 Then
-                        check$ = Space$(Len(reset$))
-                        Get #handle, 1, check$
-                        If accessibleScheduleReadFailed% = 0 And check$ = reset$ Then savedOK = 1
-                    End If
-                End If
-            End If
-            Close #handle
-        End If
-    End If
-    accessibleScheduleReading% = 0
-    If accessibleScheduleReadFailed% Then savedOK = 0
+    savedOK = AccessibleCommitSchedule%(filePath$, contents$, reset$, -1)
     If savedOK Then
         contents$ = reset$
         Print "Reset saved. All games are now unplayed. Open a game's details and choose 4 to play."

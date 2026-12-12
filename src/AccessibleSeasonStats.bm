@@ -1,0 +1,232 @@
+' Each immutable checkpoint contains upstream-format totals and a matching SCD.
+' The locked SCD is the commit point: an unfinished checkpoint is never selected.
+' Keep these folders with the schedule. No global team statistics are modified.
+Function AccessibleStatsRead$ (path$)
+    AccessibleStatsRead$ = ""
+    If accessibleScheduleReadFailed% Or _FileExists(path$) = 0 Then Exit Function
+    f = FreeFile
+    Open path$ For Binary Access Read As #f
+    If accessibleScheduleReadFailed% Then Exit Function
+    If LOF(f) > 0 And LOF(f) <= 10000000 Then
+        fileBytes$ = Space$(LOF(f))
+        Get #f, 1, fileBytes$
+    End If
+    Close #f
+    If accessibleScheduleReadFailed% = 0 Then AccessibleStatsRead$ = fileBytes$
+End Function
+
+Function AccessibleStatsWrite% (path$, bytes$)
+    AccessibleStatsWrite% = 0
+    If accessibleScheduleReadFailed% Then Exit Function
+    f = FreeFile
+    Open path$ For Output As #f
+    If accessibleScheduleReadFailed% Then Exit Function
+    Print #f, bytes$;
+    Close #f
+    If AccessibleStatsRead$(path$) = bytes$ And accessibleScheduleReadFailed% = 0 Then AccessibleStatsWrite% = 1
+End Function
+
+Function AccessibleStatsSnapshot$ (filePath$, contents$)
+    AccessibleStatsSnapshot$ = ""
+    n& = 1
+    Do
+        folder$ = filePath$ + ".stats" + dirSeparator$ + LTrim$(Str$(n&)) + dirSeparator$
+        If _DirExists(folder$) = 0 Then Exit Do
+        If _FileExists(folder$ + "READY") Then
+            If AccessibleStatsRead$(folder$ + "RESULT.SCD") = contents$ Then AccessibleStatsSnapshot$ = folder$
+        End If
+        If accessibleScheduleReadFailed% Then Exit Function
+        n& = n& + 1
+    Loop
+End Function
+
+' Validate upstream input lengths, roster identity and history capacity before
+' calling its fixed-record readers. Files originate only from our checkpoints.
+Function AccessibleStatsValid% (folder$, teamIdx)
+    AccessibleStatsValid% = 0
+    statNameLocal$ = nameStatFile$(gameTeams$(teamIdx))
+    If _FileExists(folder$ + statNameLocal$) = 0 Then
+        If _FileExists(folder$ + statNameLocal$ + "S") = 0 Then AccessibleStatsValid% = 1
+        Exit Function
+    End If
+    If _FileExists(folder$ + statNameLocal$ + "S") = 0 Then Exit Function
+    f = FreeFile
+    Open folder$ + statNameLocal$ For Input As #f
+    If accessibleScheduleReadFailed% Then Exit Function
+    Input #f, storedName$
+    valid = (storedName$ = gameTeams$(teamIdx))
+    For p = 0 To 13
+        Input #f, storedName$
+        If storedName$ <> players$(teamIdx, p) Then valid = 0
+        For j = 0 To 15
+            Input #f, value!
+        Next
+    Next
+    For j = 0 To 31
+        Input #f, value!
+    Next
+    If Not EOF(f) Then valid = 0
+    Close #f
+    If accessibleScheduleReadFailed% Then Exit Function
+    Open folder$ + statNameLocal$ + "S" For Input As #f
+    If accessibleScheduleReadFailed% Then Exit Function
+    Input #f, games
+    If games < 0 Or games >= MAX_SCHED_STATS Then valid = 0
+    'The remaining fixed-length fields are numbers or quoted strings.
+    For j = 1 To MAX_SCHED_STATS * 8
+        If EOF(f) Then valid = 0: Exit For
+        Line Input #f, recordLine$
+    Next
+    If Not EOF(f) Then valid = 0
+    Close #f
+    If accessibleScheduleReadFailed% = 0 Then AccessibleStatsValid% = valid
+End Function
+
+Function AccessibleStageStats$ (filePath$, before$, after$, resetStats%)
+    Shared game3FGM!(), game3FGA!(), statsOffTot!(), statsDefTot!(), gameStatPlyrVal!()
+    Dim originalStats!(1, 13, 24), originalPlayers$(1, 13), originalTeams$(1)
+    AccessibleStageStats$ = ""
+    root$ = filePath$ + ".stats"
+    previous$ = AccessibleStatsSnapshot$(filePath$, before$)
+    'A prior checkpoint with no matching SCD means the schedule was edited or
+    'replaced elsewhere. Only an explicit Reset Scores may start over.
+    If resetStats% = 0 And previous$ = "" And _DirExists(root$) Then
+        n& = 1
+        Do While _DirExists(root$ + dirSeparator$ + LTrim$(Str$(n&)))
+            If _FileExists(root$ + dirSeparator$ + LTrim$(Str$(n&)) + dirSeparator$ + "READY") And AccessibleStatsRead$(root$ + dirSeparator$ + LTrim$(Str$(n&)) + dirSeparator$ + "BEFORE.SCD") <> before$ Then
+                Print "Season statistics do not match this schedule. Restore its matching copy or use Reset Scores to start over."
+                Exit Function
+            End If
+            n& = n& + 1
+        Loop
+    End If
+    If resetStats% = 0 Then
+        If nameStatFile$(gameTeams$(0)) = nameStatFile$(gameTeams$(1)) Then Exit Function
+        If previous$ <> "" Then
+            For side = 0 To 1
+                If AccessibleStatsValid%(previous$, side) = 0 Then
+                    Print "Season statistics cannot be extended. Check the roster, files, or the upstream 100-game history limit."
+                    Exit Function
+                End If
+            Next
+        End If
+    End If
+    If accessibleScheduleReadFailed% Then Exit Function
+    If _DirExists(root$) = 0 Then MkDir root$
+    n& = 1
+    Do While _DirExists(root$ + dirSeparator$ + LTrim$(Str$(n&)))
+        n& = n& + 1
+    Loop
+    folder$ = root$ + dirSeparator$ + LTrim$(Str$(n&)) + dirSeparator$
+    MkDir folder$
+    If accessibleScheduleReadFailed% Then Exit Function
+    manifest$ = ""
+    If resetStats% = 0 Then
+        If previous$ <> "" Then
+            If _FileExists(previous$ + "FILES") = 0 Then Exit Function
+            manifest$ = AccessibleStatsRead$(previous$ + "FILES")
+            For side = 0 To 1
+                statNameLocal$ = nameStatFile$(gameTeams$(side))
+                For suffix = 0 To 1
+                    entry$ = statNameLocal$: If suffix Then entry$ = entry$ + "S"
+                    listed = (InStr(Chr$(10) + manifest$, Chr$(10) + entry$ + Chr$(10)) > 0)
+                    If listed <> (_FileExists(previous$ + entry$) <> 0) Then Exit Function
+                Next
+            Next
+        End If
+        'One filename per line; validate before using a stored manifest as paths.
+        remaining$ = manifest$
+        Do While Len(remaining$)
+            e = InStr(remaining$, Chr$(10))
+            If e = 0 Then Exit Function
+            statNameLocal$ = Left$(remaining$, e - 1): remaining$ = Mid$(remaining$, e + 1)
+            If statNameLocal$ = "" Or InStr(statNameLocal$, "/") Or InStr(statNameLocal$, "\") Or InStr(statNameLocal$, ":") Or InStr(statNameLocal$, "..") Then Exit Function
+            bytes$ = AccessibleStatsRead$(previous$ + statNameLocal$)
+            If bytes$ = "" Then Exit Function
+            If AccessibleStatsWrite%(folder$ + statNameLocal$, bytes$) = 0 Then Exit Function
+        Loop
+        For side = 0 To 1
+            originalTeams$(side) = gameTeams$(side)
+            For p = 0 To 13
+                originalPlayers$(side, p) = players$(side, p)
+                For j = 0 To 24
+                    originalStats!(side, p, j) = plyrOff_GAME!(side, p, j)
+                Next
+                'Same postgame mapping used by upstream SAVESTATS.
+                For j = 1 To 12
+                    plyrOff_GAME!(side, p, j) = originalStats!(side, p, j + 6)
+                Next
+                plyrOff_GAME!(side, p, 10) = timePlayed(side, p)
+                plyrOff_GAME!(side, p, 11) = originalStats!(side, p, 23)
+                plyrOff_GAME!(side, p, 12) = originalStats!(side, p, 24)
+                game3FGM!(side, p) = threeFG(side, p, 0)
+                game3FGA!(side, p) = threeFG(side, p, 1)
+            Next
+        Next
+        priorPath$ = diskPaths$(1): diskPaths$(1) = folder$
+        accessibleCompilingStats% = 1
+        For side = 0 To 1
+            Erase statsOffTot!, statsDefTot!, gameStatPlyrVal!
+            For p = 0 To 13
+                statsGame3FGM(side, p) = 0: statsGame3FGA(side, p) = 0
+            Next
+            If accessibleScheduleReadFailed% = 0 Then Call COMPILESTATFILES(side)
+            statNameLocal$ = nameStatFile$(originalTeams$(side))
+            For suffix = 0 To 1
+                entry$ = statNameLocal$: If suffix Then entry$ = entry$ + "S"
+                If InStr(Chr$(10) + manifest$, Chr$(10) + entry$ + Chr$(10)) = 0 Then manifest$ = manifest$ + entry$ + Chr$(10)
+            Next
+        Next
+        accessibleCompilingStats% = 0: diskPaths$(1) = priorPath$
+        For side = 0 To 1
+            gameTeams$(side) = originalTeams$(side)
+            For p = 0 To 13
+                players$(side, p) = originalPlayers$(side, p)
+                For j = 0 To 24
+                    plyrOff_GAME!(side, p, j) = originalStats!(side, p, j)
+                Next
+            Next
+        Next
+    End If
+    If accessibleScheduleReadFailed% Then Exit Function
+    If AccessibleStatsWrite%(folder$ + "FILES", manifest$) = 0 Then Exit Function
+    If AccessibleStatsWrite%(folder$ + "BEFORE.SCD", before$) = 0 Then Exit Function
+    If AccessibleStatsWrite%(folder$ + "RESULT.SCD", after$) = 0 Then Exit Function
+    'READY is written last. A checkpoint remains inactive until SCD commit.
+    If AccessibleStatsWrite%(folder$ + "READY", "1") = 0 Then Exit Function
+    AccessibleStageStats$ = folder$
+End Function
+
+Function AccessibleCommitSchedule% (filePath$, contents$, updated$, resetStats%)
+    commitOK = 0: AccessibleCommitSchedule% = 0
+    If _FileExists(filePath$) = 0 Then Exit Function
+    accessibleScheduleReading% = 1: accessibleScheduleReadFailed% = 0
+    'Upstream compilation uses handles 1 and 2; reserve a distinct lock handle.
+    Open filePath$ For Binary Access Read Write Lock Read Write As #250
+    If accessibleScheduleReadFailed% = 0 Then
+        If LOF(250) = Len(contents$) Then
+            current$ = Space$(Len(contents$)): Get #250, 1, current$
+            If current$ = contents$ And accessibleScheduleReadFailed% = 0 Then
+                folder$ = AccessibleStageStats$(filePath$, contents$, updated$, resetStats%)
+                If folder$ <> "" And accessibleScheduleReadFailed% = 0 Then
+                    Put #250, 1, updated$
+                    check$ = Space$(Len(updated$)): Get #250, 1, check$
+                    If check$ = updated$ And accessibleScheduleReadFailed% = 0 Then
+                        commitOK = 1
+                    Else
+                        'Best-effort rollback; incomplete writes never match a checkpoint.
+                        Put #250, 1, contents$
+                    End If
+                End If
+            End If
+        End If
+        Close #250
+    End If
+    accessibleScheduleReading% = 0
+    If accessibleScheduleReadFailed% Then commitOK = 0: AccessibleCommitSchedule% = 0
+    If commitOK Then
+        AccessibleCommitSchedule% = 1
+        contents$ = updated$
+        If resetStats% = 0 Then Print "Season statistics saved for both teams."
+    End If
+End Function

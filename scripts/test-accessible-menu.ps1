@@ -24,6 +24,8 @@ $expectedText = @(
     '3. Schedules and Boxscores.',
     '4. Exit.',
     "Review schedules or extract a team's games.",
+    "Saving a scheduled game also saves both teams' season statistics.",
+    'Reset Scores starts those statistics over.',
     'Press Enter to return to the main menu:',
     'Choice not recognized.',
     'Exiting Courtside College Basketball.'

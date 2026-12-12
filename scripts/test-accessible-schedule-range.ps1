@@ -47,6 +47,25 @@ function Run-Range($Name,[byte[]]$Bytes,[string[]]$Commands,[string[]]$Expected,
         }
         if ([Convert]::ToBase64String([IO.File]::ReadAllBytes($path)) -ne [Convert]::ToBase64String($expectedBytes)) { throw "$Name altered unexpected schedule records or saved the wrong score" }
         if ($Name -eq 'continue-skip' -and (($results | ForEach-Object { $_.Groups[1].Value }) -join ',') -ne '1,3') { throw 'Range did not skip completed game 2 or ran outside the range' }
+        if ($Saved.Count) {
+            $snapshots = @(Get-ChildItem -LiteralPath ($path + '.stats') -Directory | Sort-Object { [int]$_.Name })
+            $snapshot = $snapshots[-1].FullName
+            if ([Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $snapshot 'RESULT.SCD'))) -ne [Convert]::ToBase64String($expectedBytes)) { throw 'Stats checkpoint does not match saved schedule' }
+            $files = [IO.File]::ReadAllLines((Join-Path $snapshot 'FILES'))
+            if ($files.Count -ne 4) { throw 'Expected totals and history for both teams' }
+            foreach ($statName in ($files | Where-Object { -not $_.EndsWith('S') })) {
+                $totals = [IO.File]::ReadAllLines((Join-Path $snapshot $statName))
+                $history = [IO.File]::ReadAllLines((Join-Path $snapshot ($statName + 'S')))
+                if ($totals.Count -ne 271 -or $history.Count -ne 801) { throw 'Not upstream statistics format' }
+                if ([int]$history[0] -ne $Saved.Count) { throw 'Saved games double-counted or omitted' }
+                $points = 0; $against = 0
+                for ($i=1; $i -le $Saved.Count; $i++) { $points += [int]$history[$i]; $against += [int]$history[200+$i] }
+                if ([int]$totals[249] -ne $points -or [int]$totals[265] -ne $against) { throw 'Season totals do not match game history' }
+                $playerPoints = 0
+                for ($p=0; $p -lt 14; $p++) { $base = 1 + 17*$p; $playerPoints += 2*[int]$totals[$base+3] + [int]$totals[$base+5] + [int]$totals[$base+15] }
+                if ($playerPoints -ne $points) { throw 'Player points do not match team totals' }
+            }
+        } elseif (Test-Path -LiteralPath ($path + '.stats')) { throw "$Name created statistics without saving" }
         Write-Output "PASS: $Name"
     } finally { (Get-Item $path).IsReadOnly = $false }
 }

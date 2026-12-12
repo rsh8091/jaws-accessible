@@ -15847,12 +15847,14 @@ Sub COMPILESTATFILES (teamIdx)
     statsOffTot!(10) = statsOffTot!(10) + score(teamIdx, 0)
     statsDefTot!(10) = statsDefTot!(10) + score(1 - teamIdx, 0)
 
-    Call TEAMBOX(1, teamIdx)
-    pbpString$ = "SAVING STATS FOR " + gameTeams$(teamIdx)
-    Locate , (80 - Len(pbpString$)) / 2
-    Print pbpString$
+    If accessibleCompilingStats% = 0 Then
+        Call TEAMBOX(1, teamIdx)
+        pbpString$ = "SAVING STATS FOR " + gameTeams$(teamIdx)
+        Locate , (80 - Len(pbpString$)) / 2
+        Print pbpString$
 
-    Color 15, 0
+        Color 15, 0
+    End If
 
     Open diskPaths$(1) + statFile$ For Output As #2
 

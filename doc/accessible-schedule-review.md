@@ -98,9 +98,33 @@ the version loaded before play. Changed, read-only, or locked files produce a
 save error with a retry option. Completed games cannot be replayed from this
 menu. Canceling setup or ending an unfinished game does not save anything.
 
-This milestone saves schedule results only, not cumulative season statistics,
-standings, ticker data, or automatic boxscore archives. The existing HTML boxscore
+Saving now includes both teams' cumulative statistics and results histories, using
+upstream's compilation routine and file formats. Standings, ticker data, and
+automatic boxscore archives are not included yet. The existing HTML boxscore
 option remains available before leaving postgame options.
+
+Statistics are isolated per schedule in `<schedule filename>.stats`, beside the
+SCD file. Keep that entire folder with the schedule when moving or backing it up;
+do not remove or renumber individual checkpoints.
+Numbered checkpoint folders contain normal upstream team totals and history
+files, a `FILES` manifest, and the matching `RESULT.SCD`. The latest complete
+checkpoint matching the current SCD supplies the next game's totals. Scores
+saved before this feature remain completed, but cannot supply player statistics.
+
+The adapter locks and checks the schedule, copies the preceding checkpoint,
+maps game counters exactly as upstream `SAVESTATS` does, and calls upstream
+`COMPILESTATFILES` for both teams. Only after staging the statistics does it
+commit the SCD. Failed saves leave earlier checkpoints intact; retries rebuild
+from the current SCD rather than adding to an uncommitted attempt. A partial
+SCD write is rolled back where possible; if the SCD is damaged, restore a
+matching checkpoint rather than continuing with mismatched totals.
+
+Reset Scores creates an empty statistics checkpoint along with the unplayed
+schedule. Earlier checkpoints are retained. The 100-game per-team history limit
+comes from upstream; saving stops with an explanation rather than overwriting
+its last history entry. External SCD changes and roster conflicts also require
+restoring matching files or explicitly resetting. There are no statistics report
+menus yet; this milestone establishes persistence for those reports.
 
 `AccessibleScheduledPlay.bm` handles validation, setup, and saving. Two small
 hooks in `HELLO.BAS` apply the schedule's rules to the existing prepared-game
@@ -171,6 +195,11 @@ range, skipping completed games, stopping between games, discarding a later
 result while preserving earlier saves, a single-game range, all-completed
 ranges, invalid bounds, Back/Cancel, game 99, unfinished games, and read-only
 save failures. It compares all schedule bytes with the expected simulator scores.
+It also checks the upstream statistics layout, history counts, team totals, and
+player scoring totals. `scripts/test-accessible-season-stats.py` checks retries
+after filesystem failure, interrupted-save checkpoints, persistence across
+processes, new opponents, reset/replay, roster mismatch, missing checkpoint
+files, the history capacity limit, and externally modified schedules.
 
 Manual JAWS check: open a copy of a team schedule, open an unplayed game's
 details, choose 4, review setup, play, then save the result. Reopen the schedule

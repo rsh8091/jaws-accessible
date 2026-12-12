@@ -2054,6 +2054,8 @@ Sub AccessibleShowHelp ()
     Print "Review five games at a time. Use the numbered choices for next, previous, or go to a game."
     Print "Each schedule page waits for you. Choose 1 or press Enter when ready for navigation choices."
     Print "Schedule navigation choice 5 resets all games to unplayed. Confirm with 1 to save to the same file, or 0 to go back."
+    Print "Saving a scheduled game also saves both teams' season statistics. Keep the .stats folder beside your schedule."
+    Print "Reset Scores starts those statistics over. Earlier score-only games do not have detailed statistics."
     Print "Choice 6 plays a range. Enter starting and ending game numbers, then confirm. Completed games are skipped."
     Print "After saving each game, choose 1 for the next unplayed game or 0 to stop. Unsaved games stop the range."
     Print "At game-number prompts, 99 means game 99; type cancel to return to main. The range lasts for this session only."
@@ -2077,3 +2079,4 @@ End Sub
 '$Include: 'AccessibleSchedules.bm'
 '$Include: 'AccessibleScheduledPlay.bm'
 '$Include: 'AccessibleScheduleRange.bm'
+'$Include: 'AccessibleSeasonStats.bm'

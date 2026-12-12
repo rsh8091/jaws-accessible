@@ -88,8 +88,8 @@ Sub AccessiblePlayScheduledGame (filePath$, contents$, gameNumber)
                 Call AccessiblePrintScheduleGame(contents$, gameNumber)
                 Call AccessibleSetupSummary
                 If accessibleGameLoc = 0 Then Print "Scheduled court advantage: visiting team."
-                Print "The scheduled matchup and rules are fixed. Only a completed score will be saved."
-                Print "Season statistics and standings are not saved in this version."
+                Print "The scheduled matchup and rules are fixed. Saving records the score and both teams' season statistics."
+                Print "Statistics belong to this schedule. Conference standings and reports are a later step."
                 If accessiblePlayerOpt < 3 Then
                     If CVI(Mid$(accessibleScheduledRecord$, 19, 2)) = 0 Then Print "Current human role: coach and select shots." Else Print "Current human role: coach only; the computer selects shots."
                     Print "1. Coach and select shots, as in single-game play."
@@ -179,7 +179,7 @@ Sub AccessiblePlayScheduledGame (filePath$, contents$, gameNumber)
         Exit Sub
     End If
     Do
-        Print "1. Save the completed result to this schedule."
+        Print "1. Save the completed result and season statistics."
         Print "0. Return without saving this result."
         choice$ = AccessibleReadCommand$("Enter choice: ")
         If choice$ = "0" Then Print "Result not saved. The schedule is unchanged.": Exit Do
@@ -205,26 +205,7 @@ Function AccessibleSaveScheduledResult% (filePath$, contents$, gameNumber) Stati
     Mid$(recordText, 27, 2) = MKI$(1)
     Mid$(recordText, 39, 2) = MKI$(score(0, 0))
     Mid$(recordText, 41, 2) = MKI$(score(1, 0))
-    accessibleScheduleReadFailed% = 0: accessibleScheduleReading% = 1
-    handle = FreeFile
-    Open filePath$ For Binary Access Read Write Lock Read Write As #handle
-    If accessibleScheduleReadFailed% = 0 Then
-        If LOF(handle) = Len(contents$) Then
-            current$ = Space$(Len(contents$))
-            Get #handle, 1, current$
-            If accessibleScheduleReadFailed% = 0 And current$ = contents$ Then
-                Put #handle, CLng(gameNumber - 1) * SCHEDULE_SIZE_BYTES + 1, recordText
-                If accessibleScheduleReadFailed% = 0 Then
-                    check$ = Space$(SCHEDULE_SIZE_BYTES)
-                    Get #handle, CLng(gameNumber - 1) * SCHEDULE_SIZE_BYTES + 1, check$
-                    If check$ = recordText And accessibleScheduleReadFailed% = 0 Then savedOK = 1
-                End If
-            End If
-        End If
-        Close #handle
-    End If
-    accessibleScheduleReading% = 0
-    If accessibleScheduleReadFailed% Then savedOK = 0
-    If savedOK Then Mid$(contents$, CLng(gameNumber - 1) * SCHEDULE_SIZE_BYTES + 1, SCHEDULE_SIZE_BYTES) = recordText
-    AccessibleSaveScheduledResult% = savedOK
+    updated$ = contents$
+    Mid$(updated$, CLng(gameNumber - 1) * SCHEDULE_SIZE_BYTES + 1, SCHEDULE_SIZE_BYTES) = recordText
+    AccessibleSaveScheduledResult% = AccessibleCommitSchedule%(filePath$, contents$, updated$, 0)
 End Function
