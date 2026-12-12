@@ -35,13 +35,15 @@ The handoff document may be in a later commit than the implementation above.
 ## Preserve these files when moving computers
 
 **A Git clone alone does not include the user's saved season, installed team
-data, compiler, or built executable.** Copy the existing local files separately.
+data, compiler, or built executable.** Download fresh official team and schedule
+data from Jason as described below. Copy personal saves separately.
 
 - `bin/Schedules/`: copy the whole directory, including extracted schedules and
   every accompanying `.stats` directory.
 - Active user schedule: `bin/Schedules/Syracuse-2010-289.SCD` and the entire
   `bin/Schedules/Syracuse-2010-289.SCD.stats/` directory. Keep them together.
-- `bin/BASK.*` and `bin/COLBBTMS.*`: installed season/team data, ignored by Git.
+- `bin/BASK.*` and `bin/COLBBTMS.*`: installed season/team data, ignored by Git;
+  these can be downloaded fresh from Jason rather than copied.
 - `bin/DEFAULT`: personal settings; tracked, but intentionally locally modified
   and excluded from the feature commit.
 - `bin/FOLDERS.CFG`: local path configuration, ignored by Git. Check for paths
@@ -50,12 +52,52 @@ data, compiler, or built executable.** Copy the existing local files separately.
 - `.tools/qb64pe/`: the full local compiler installation, ignored by Git.
 - Copy any personally wanted boxscores or other local exports as well.
 
-Copying the complete existing workspace, including hidden folders, preserves
-more local context than a clone. Either way, verify the files arrived before
-removing the old copy. Do not use `git clean` or reset local data to make the
+The user wants a fresh Codex installation, without carrying over old Codex
+configuration problems. Prefer a fresh clone plus selected personal game files.
+Do not copy the old user-level `.codex` directory, plugins, settings, or caches.
+`AGENTS.md` and this handoff are tracked and arrive with the clone on `play-season`.
+Verify the personal files arrived before removing the old copy.
+Do not use `git clean` or reset local data to make the
 working tree look clean. At handoff, the remaining local changes were
 `bin/DEFAULT` and untracked `bin/Schedules/`; these are intentional user data.
 Do not publish them in a code commit.
+
+## Install fresh season data from Jason
+
+Official source: [Jason's v5.26 release](https://github.com/jleonard2099/LHG_CollegeBB/releases/tag/v5.26).
+The following asset names were verified on December 12, 2026. This is the data
+version used by our current installation and tests, not a claim that it is the
+latest upstream release.
+
+1. From the repository root, run the existing team-data installer:
+
+   ```powershell
+   .\scripts\install-team-data.ps1
+   ```
+
+   It downloads `NCAA_Teams_thru2025.zip` from that release, caches it in `.tools`,
+   and installs matching `BASK.*` and `COLBBTMS.*` files into `bin`.
+   [Direct team-data download](https://github.com/jleonard2099/LHG_CollegeBB/releases/download/v5.26/NCAA_Teams_thru2025.zip).
+
+2. Download [NCAA_Schedules_thru2025.zip](https://github.com/jleonard2099/LHG_CollegeBB/releases/download/v5.26/NCAA_Schedules_thru2025.zip)
+   from the same release. Extract into a separate staging folder first and inspect
+   its directory layout. Place the supplied schedule files under `bin/Schedules/`,
+   avoiding an accidental extra nested `Schedules` directory. The team-data
+   installer does not install schedules; a release installer option is still
+   pending in issue 11.
+
+3. Restore the user's extracted `Syracuse-2010-289.SCD` and its entire matching
+   `.stats` directory from the old machine. Official downloads cannot restore
+   personal game results or accumulated statistics. Do not overwrite these
+   personal files with an official historical schedule or reset their scores.
+
+4. Check the game's configured schedule location and correct any old absolute
+   paths in `bin/FOLDERS.CFG`. Confirm the picker opens the intended schedule
+   directory and the needed seasons, including 2010 and 2025, load successfully.
+
+Use the official data assets; do not replace our accessible executable with the
+upstream Windows game package. The compiler can also be installed fresh; the
+build script expects `.tools/qb64pe/qb64pe.exe` unless given a compiler path.
 
 ## Completed season functionality
 
