@@ -17,7 +17,7 @@ Sub AccessibleExtractTeamSchedule ()
     accessibleScheduleReturnMain = 0
     Print "Choose the season schedule to extract from. Press Escape to cancel."
     sourcePath$ = AccessiblePickSchedule$
-    If sourcePath$ = "" Then Print "Schedule selection canceled.": Exit Sub
+    If sourcePath$ = "" Then Exit Sub
     offset& = 1: length& = 0
     contents$ = AccessibleScheduleBytes$(sourcePath$, offset&, length&)
     If Len(contents$) = 0 Or Len(contents$) Mod SCHEDULE_SIZE_BYTES <> 0 Then
@@ -123,11 +123,27 @@ Function AccessiblePickSchedule$ () Static
         For argIndex = 1 To _CommandCount
             If LCase$(Command$(argIndex)) = "--accessible-schedule-test" Then
                 AccessiblePickSchedule$ = Environ$("COURTSIDE_SCHEDULE_TEST_FILE")
+                If Environ$("COURTSIDE_SCHEDULE_TEST_FILE") = "" Then Print "Schedule selection canceled."
                 Exit Function
             End If
         Next
     End If
-    AccessiblePickSchedule$ = _OpenFileDialog$("Choose Schedule file", diskPaths$(3), "*.SCD", "Schedule files [.SCD]")
+    $If WIN Then
+        folderName$ = diskPaths$(3) + Chr$(0)
+        pathBuffer$ = Space$(131072)
+        pathLength& = OpenScheduleDialog&(folderName$, pathBuffer$, Len(pathBuffer$))
+        If pathLength& < 0 Then
+            Print "Windows could not open the schedule dialog. Error "; LTrim$(Str$(-pathLength&)); "."
+            ignored$ = AccessibleReadCommand$("Press Enter to return to Schedules and Boxscores: ")
+            Exit Function
+        End If
+        pickedPath$ = Left$(pathBuffer$, pathLength&)
+        If pathLength& > 0 Then _Delay .5
+    $Else
+        pickedPath$ = _OpenFileDialog$("Choose Schedule file", diskPaths$(3), "*.SCD", "Schedule files [.SCD]")
+    $End If
+    If pickedPath$ = "" Then Print "Schedule selection canceled."
+    AccessiblePickSchedule$ = pickedPath$
 End Function
 
 Sub AccessibleScheduleMenu ()
@@ -145,9 +161,7 @@ Sub AccessibleScheduleMenu ()
             Case "2"
                 Print "Choose a schedule in the Open dialog. Press Escape to cancel."
                 selectedFile$ = AccessiblePickSchedule$
-                If selectedFile$ = "" Then
-                    Print "Schedule selection canceled."
-                Else
+                If selectedFile$ <> "" Then
                     Call AccessibleReviewSchedule(selectedFile$)
                     If accessibleScheduleReturnMain Then Exit Sub
                 End If

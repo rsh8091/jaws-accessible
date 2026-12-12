@@ -50,6 +50,11 @@ Declare Sub AccessibleReviewScheduleGame (filePath$, contents$, selectedGame)
 Declare Function AccessibleScheduleBytes$ (filePath$, byteOffset&, byteCount&) Static
 Declare Function AccessibleScheduleTeam$ (season$, teamNumber) Static
 Declare Function AccessiblePickSchedule$ () Static
+$If WIN Then
+    Declare Library "./AccessibleScheduleDialog"
+        Function OpenScheduleDialog& Alias "openScheduleDialog" (folder As String, resultPath As String, Byval capacity As Long)
+    End Declare
+$End If
 Declare Sub AccessibleSingleGameSetup ()
 Declare Function AccessibleChooseTeam% (roleName$, yearNumber$, chosenIdx, teamName$) Static
 Declare Function AccessibleLoadTeams% (yearNumber$) Static

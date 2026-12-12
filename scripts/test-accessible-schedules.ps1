@@ -31,6 +31,8 @@ function Invoke-ReviewCase([string]$Name,[string]$File,[string[]]$InputLines,[st
     $errorPath = Join-Path $root ($Name+'.error.txt')
     [IO.File]::WriteAllLines($inputPath,$InputLines)
     $process = Start-Process $exe -ArgumentList '--accessible','--accessible-test','--accessible-schedule-test' -WorkingDirectory (Split-Path $exe) -WindowStyle Hidden -RedirectStandardInput $inputPath -RedirectStandardOutput $outputPath -RedirectStandardError $errorPath -PassThru
+    # Retain the process handle so Windows PowerShell can read ExitCode after exit.
+    $null = $process.Handle
     if (-not $process.WaitForExit(20000)) {
         Stop-Process -Id $process.Id -Force
         throw "$Name timed out; see $outputPath"

@@ -8,8 +8,12 @@ must remain the final numbered main-menu choice as new features are added.
 Choose **2. Play / Edit an Existing Schedule**. This follows the upstream
 section and action names. Editing schedule entries is not implemented yet.
 
-The game calls the same native Open dialog as upstream, filtering for `.SCD`
-files and starting in the configured schedules directory. Escape cancels.
+The native Open dialog filters for `.SCD` files and starts in the configured
+schedules directory. Escape cancels. On Windows, `AccessibleScheduleDialog.h`
+uses the visible console or foreground Windows Terminal as the dialog owner.
+If neither is available, the dialog opens without an owner. This avoids
+attaching it to the hidden console management window. A Windows dialog
+failure displays its error number separately from cancellation.
 After selection, review five games per page: original game number, team names
 and data identifiers, date, time, and final scores or unplayed status.
 
@@ -154,13 +158,19 @@ missing team data, locked files, and read-only schedules. It verifies schedule
 and team-file hashes are unchanged. Only the native picker is substituted by
 a test fixture path, and only when both accessible-test flags are supplied.
 
-Manual JAWS check still required:
+Run this manual check in Windows Terminal and classic Console Host, first
+with JAWS and then with Narrator. Record the terminal and screen reader versions.
 
 1. Launch `bin/HELLO.exe --accessible` with `bin` as the working directory.
 2. Choose 3, then 2. Confirm JAWS announces the Open dialog, filename field,
    folders, file list, and Open/Cancel buttons; navigate using the keyboard.
-3. Cancel and confirm the scheduler menu is usable again.
-4. Reopen the dialog and select an SCD file. Confirm the review is announced.
+3. Press Escape. Confirm the screen reader announces cancellation and the
+   scheduler menu without switching windows.
+4. Reopen the dialog and select an SCD file. Confirm the first page is
+   announced without a message about the internal console management window.
+   Press Enter, choose 3, enter an unplayed game number, press Enter for
+   navigation, then choose 4. Confirm the game setup is spoken. Choose 99
+   to leave without playing or saving.
 5. Try all review choices and return to the main menu, then open single-game
    setup to check that focus and navigation still work normally.
 
