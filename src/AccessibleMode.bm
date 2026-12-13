@@ -1447,7 +1447,7 @@ Sub AccessibleFlushPbp ()
     If accessibleNarrationDiagnosticActive = 1 Then
         Print #accessibleNarrationDiagnosticFile, "FLUSH_BEGIN|possession="; LTrim$(Str$(accessibleEnginePossessions)); "|team="; LTrim$(Str$(accessiblePbpGroupTeam)); "|count="; LTrim$(Str$(accessiblePbpGroupCount))
     End If
-    If accessiblePauseEvents = 1 Then Cls
+    ' Append consecutive plays so screen readers can detect new lines and repeated prompts.
     Print "Play-by-play: "; AccessibleTeamDisplay$(gameTeams$(accessiblePbpGroupTeam)); "."
     For eventIdx = 1 To accessiblePbpGroupCount
         Print accessiblePbpGroup$(eventIdx)
@@ -2047,6 +2047,7 @@ Sub AccessibleShowHelp ()
     Print "Typed commands, such as back, are optional."
     Print
     Print "The game pauses at key points so you can review the text with your screen reader."
+    Print "Play-by-play scrolls as new plays arrive. Press Enter at the continue prompt for the next group."
     Print "Press Enter when prompted to continue."
     Print "During play, offense and defense selections are confirmed before you press Enter to return to the menu."
     Print "Main menu choice 3 opens Schedules and Boxscores; choice 4 exits."
