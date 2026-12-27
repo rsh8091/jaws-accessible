@@ -2074,7 +2074,8 @@ Sub COLHOOP ()
             End If
         End If
         accessibleEngineLastTeam = P
-        Cls
+        ' Keep the previous play in the console when possession changes.
+        If accessibleNarrationDiagnosticActive = 1 Then Print #accessibleNarrationDiagnosticFile, "POSSESSION|number="; LTrim$(Str$(accessibleEnginePossessions)); "|team="; LTrim$(Str$(P)); "|ms="; LTrim$(Str$(CLng(Timer(.001) * 1000)))
         Print
         If accessibleEngineLimit > 0 Then
             Print "Possession "; LTrim$(Str$(accessibleEnginePossessions)); " of "; LTrim$(Str$(accessibleEngineLimit)); ": "; AccessibleTeamDisplay$(gameTeams$(P)); "."

@@ -49,6 +49,23 @@ If accessibleEngineMode = 1 And IsAccessibleTestMode% = 1 Then
             plyrOff_GAME!(1, 6, 12) = foulsToDQ
         End If
         Select Case substitutionTestCase$
+            Case "pass-narration"
+                'Use the real input and narration paths with predictable receivers.
+                accessiblePauseEvents = 1
+                ballCarrier = 0: shotType = 2
+                For passTestHalf = 1 To 2
+                    currHalf = passTestHalf
+                    Print "PASS_TEST_HALF "; LTrim$(Str$(currHalf))
+                    If AccessibleReadPlayChoice%(1) <> 0 Then Print "SUBSTITUTION_TEST_FAIL pass"
+                    ballCarrier = 1
+                    Call AccessibleQueuePbp(1, "Automatic pass to Starter 2.")
+                    If AccessibleReadPlayChoice%(1) <> 0 Then Print "SUBSTITUTION_TEST_FAIL second pass"
+                    ballCarrier = AccessibleReadPassChoice%(1)
+                    If ballCarrier <> 0 Then Print "SUBSTITUTION_TEST_FAIL recipient"
+                    Call AccessibleQueuePbp(1, "Selected pass to Starter 1.")
+                    If AccessibleReadPlayChoice%(1) <> 1 Then Print "SUBSTITUTION_TEST_FAIL shot"
+                Next passTestHalf
+                accessiblePauseEvents = 0
             Case "ft-shooter", "ft-shooter-one-and-one"
                 'Reproduce pending-shooter substitution through the real engine and menus.
                 'The original shooter always misses; the eligible replacement always makes.

@@ -9,7 +9,7 @@ $setup = @('1','2025','duke','1','2003','syracuse','1','1','2','1','1','1','1','
 function Invoke-SubstitutionCase {
     param([string]$Name, [string]$Scenario, [string[]]$Commands,
         [string]$HomeLineup = '0,1,2,3,4', [string]$Visitor = '0,1,2,3,4',
-        [string[]]$Expected = @(), [int]$Replacements = 0,
+        [string[]]$Expected = @(), [string[]]$InOrder = @(), [int]$Replacements = 0,
         [int]$BenchSeconds = 120, [int]$Fatigue = -5, [int]$GameSeconds = 135, [int]$RecoveredFatigue = -1)
     $inputPath = Join-Path $resultsDirectory "$Name.input.txt"
     $outputPath = Join-Path $resultsDirectory "$Name.output.txt"
@@ -27,6 +27,12 @@ function Invoke-SubstitutionCase {
         if (-not $output.Contains($text)) { throw "$Name missing '$text'. See $outputPath" }
     }
     if ($output.Contains('SUBSTITUTION_TEST_FAIL')) { throw "$Name changed game state unexpectedly. See $outputPath" }
+    $offset = 0
+    foreach ($message in $InOrder) {
+        $index = $output.IndexOf($message, $offset, [StringComparison]::Ordinal)
+        if ($index -lt 0) { throw "$Name missing or out-of-order '$message'. See $outputPath" }
+        $offset = $index + $message.Length
+    }
     if ([regex]::Matches($output, ' replaces (?:Starter \d|Reserve (?:guard|center)) as ').Count -ne $Replacements) { throw "$Name made an unexpected number of substitutions. See $outputPath" }
     # Check every practice player: navigating must not restart a bench timer or
     # award recovery, and a completed substitution must affect only its players.
@@ -48,6 +54,15 @@ function Invoke-SubstitutionCase {
 }
 
 foreach ($scenario in @('timeout','dead-ball')) {
+    $heading = if ($scenario -eq 'timeout') { 'Timeout options for' } else { 'Dead-ball options for' }
+    Invoke-SubstitutionCase "$scenario-coaching" $scenario @('2','1','6','','3','5','2','','7') -HomeLineup '5,1,2,3,4' -Replacements 1 -InOrder @(
+        $heading, 'Current lineup for', 'Choose the lineup position to replace:',
+        'Replacing Starter 1', 'Available substitutes', 'Choose a displayed substitute number:',
+        'Reserve guard replaces Starter 1 as first guard.', 'Press Enter to continue:',
+        $heading, 'Home lineup:', 'Reserve guard', $heading, 'Defensive style for',
+        'Choose a defensive style from 1 through 18', 'Defensive style set to PRESSURE MAN-TO-MAN.',
+        'Press Enter to return to the menu:', $heading, '7. End this game segment.'
+    )
     foreach ($cancel in @('99','cancel')) {
         Invoke-SubstitutionCase "$scenario-cancel-position-$cancel" $scenario @('2',$cancel,'7')
         Invoke-SubstitutionCase "$scenario-cancel-substitute-$cancel" $scenario @('2','5',$cancel,'7')

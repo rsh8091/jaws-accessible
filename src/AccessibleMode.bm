@@ -401,6 +401,17 @@ Function AccessibleReadCommand$ (promptText$) Static
 End Function
 
 
+' Separate short groups of coaching text, the prompt, and the response to Enter.
+Sub AccessibleCoachingPause ()
+    If accessiblePauseEvents = 1 And accessibleSetupActive = 0 Then _Delay .2
+End Sub
+
+Function AccessibleCoachingCommand$ (promptText$) Static
+    Call AccessibleCoachingPause
+    AccessibleCoachingCommand$ = AccessibleReadCommand$(promptText$)
+    If accessiblePauseEvents = 1 And accessibleSetupActive = 0 Then _Delay .25
+End Function
+
 Sub AccessibleMainMenu ()
 
     accessiblePauseEvents = 1
@@ -1203,14 +1214,10 @@ Function AccessibleReadPassChoice% (teamIdx) Static
         Print LTrim$(Str$(slot + 1)); ". "; AccessibleLineupRole$(slot); ": "; players$(teamIdx, lineupIdx(teamIdx, slot)); "."
     Next slot
     Do
-        commandValue$ = AccessibleReadCommand$("Enter a player number: ")
+        commandValue$ = AccessibleCoachingCommand$("Enter a player number: ")
         selectedNumber = Val(commandValue$)
         If selectedNumber >= 1 And selectedNumber <= 5 And LTrim$(Str$(selectedNumber)) = commandValue$ Then
             AccessibleReadPassChoice% = selectedNumber - 1
-            'Remove the completed recipient list before the simulator narrates the
-            'resulting pass, preventing a screen reader from revisiting the list and
-            'the preceding play as part of the new console update.
-            Cls
             Exit Function
         End If
         Print "Enter a displayed player number from 1 through 5."
@@ -1277,16 +1284,13 @@ Function AccessibleReadPlayChoice% (teamIdx) Static
     Shared threePtShotChance
     accessibleEngineHumanPrompted = 1
     Do
-        'The previous decision clears its completed screen before the simulator
-        'generates another play. Flush new narration onto that already-clean screen
-        'so a screen reader does not revisit the prior play during this refresh.
-        savedPauseEvents = accessiblePauseEvents
-        accessiblePauseEvents = 0
-        Call AccessibleFlushPbp
-        accessiblePauseEvents = savedPauseEvents
+        'The offensive choice is the next input. Keep narration paced without
+        'requiring a separate Enter between the pass result and this decision.
+        Call AccessiblePrintQueuedPbp(0)
         Print
         Print "Your team, "; AccessibleTeamDisplay$(gameTeams$(teamIdx)); ", is on offense."
         Print players$(teamIdx, lineupIdx(teamIdx, ballCarrier)); " has the ball."
+        Call AccessibleCoachingPause
         If sClockVal > 0 Then Print "Shot clock: "; LTrim$(Str$(shotClock)); " seconds remaining."
         If shotType = 4 Then
             Print "Current three-point shot chance: "; LTrim$(Str$(threePtShotChance)); " percent."
@@ -1305,6 +1309,7 @@ Function AccessibleReadPlayChoice% (teamIdx) Static
             Case Else
                 Print "Current situation: normal defensive coverage."
         End Select
+        Call AccessibleCoachingPause
         Print "Offensive choices"
         Print "1. Pass."
         Print "2. Attempt a two-point shot."
@@ -1318,7 +1323,8 @@ Function AccessibleReadPlayChoice% (teamIdx) Static
         Select Case commandValue$
             Case "1", "pass"
                 AccessibleReadPlayChoice% = 0
-                Cls
+                'Keep the previous play visible for both automatic and manual passes.
+                If accessiblePauseEvents = 1 Then _Delay .25
                 Exit Function
             Case "2", "shoot 2", "shoot2", "two"
                 AccessibleReadPlayChoice% = 1
@@ -1442,6 +1448,10 @@ End Sub
 
 
 Sub AccessibleFlushPbp ()
+    Call AccessiblePrintQueuedPbp(1)
+End Sub
+
+Sub AccessiblePrintQueuedPbp (waitForContinue)
 
     If accessiblePbpGroupCount = 0 Then Exit Sub
     If accessibleNarrationDiagnosticActive = 1 Then
@@ -1452,14 +1462,21 @@ Sub AccessibleFlushPbp ()
     For eventIdx = 1 To accessiblePbpGroupCount
         Print accessiblePbpGroup$(eventIdx)
         If accessibleNarrationDiagnosticActive = 1 Then
-            Print #accessibleNarrationDiagnosticFile, "PRINT|sequence="; LTrim$(Str$(accessiblePbpGroupSequence&(eventIdx))); "|possession="; LTrim$(Str$(accessibleEnginePossessions)); "|team="; LTrim$(Str$(accessiblePbpGroupTeam)); "|text="; accessiblePbpGroup$(eventIdx)
+            Print #accessibleNarrationDiagnosticFile, "PRINT|sequence="; LTrim$(Str$(accessiblePbpGroupSequence&(eventIdx))); "|possession="; LTrim$(Str$(accessibleEnginePossessions)); "|team="; LTrim$(Str$(accessiblePbpGroupTeam)); "|ms="; LTrim$(Str$(CLng(Timer(.001) * 1000))); "|text="; accessiblePbpGroup$(eventIdx)
         End If
+        ' Space out the next event or the Enter prompt during interactive play.
+        If accessiblePauseEvents = 1 Then _Delay .2
     Next eventIdx
-    If accessiblePauseEvents = 1 Then
+    If accessiblePauseEvents = 1 And waitForContinue Then
         Do
+            If accessibleNarrationDiagnosticActive = 1 Then Print #accessibleNarrationDiagnosticFile, "PROMPT|sequence="; LTrim$(Str$(accessibleNarrationSequence&)); "|ms="; LTrim$(Str$(CLng(Timer(.001) * 1000)))
             accessibleContinue$ = AccessibleReadCommand$("Press Enter to continue, or type end to finish this segment: ")
             Select Case accessibleContinue$
-                Case "", "continue": Exit Do
+                Case "", "continue"
+                    If accessibleNarrationDiagnosticActive = 1 Then Print #accessibleNarrationDiagnosticFile, "CONTINUE|sequence="; LTrim$(Str$(accessibleNarrationSequence&)); "|ms="; LTrim$(Str$(CLng(Timer(.001) * 1000)))
+                    ' Separate keyboard echo from the next screen reader announcement.
+                    _Delay .25
+                    Exit Do
                 Case "end", "quit", "q"
                     accessibleEngineStopRequested = 1
                     Exit Do
@@ -1472,7 +1489,7 @@ Sub AccessibleFlushPbp ()
     accessiblePbpGroupTeam = -1
     Erase accessiblePbpGroup$
     Erase accessiblePbpGroupSequence&
-    If accessibleNarrationDiagnosticActive = 1 Then Print #accessibleNarrationDiagnosticFile, "FLUSH_END"
+    If accessibleNarrationDiagnosticActive = 1 Then Print #accessibleNarrationDiagnosticFile, "FLUSH_END|ms="; LTrim$(Str$(CLng(Timer(.001) * 1000)))
 
 End Sub
 
@@ -1485,6 +1502,7 @@ Sub AccessibleStartNarrationDiagnostic ()
     accessibleNarrationDiagnosticFile = FreeFile
     Open "accessible-narration.log" For Output As #accessibleNarrationDiagnosticFile
     Print #accessibleNarrationDiagnosticFile, "Accessible narration diagnostic"
+    Print #accessibleNarrationDiagnosticFile, "Times are milliseconds since midnight. CONTINUE marks Enter or the continue command."
     Print #accessibleNarrationDiagnosticFile, "Each sequence number should have one QUEUE record and one PRINT record."
 
 End Sub
@@ -1512,11 +1530,12 @@ Sub AccessibleDeadBallMenu (humanTeam, userTakeTO)
         accessiblePauseEvents = 0
         Call AccessibleFlushPbp
         accessiblePauseEvents = savedPauseEvents
+        Call AccessibleCoachingPause
     Else
         Call AccessibleFlushPbp
     End If
     Do
-        Cls
+        Print
         If timeoutCharged = 1 Then
             Print "Timeout options for "; AccessibleTeamDisplay$(gameTeams$(humanTeam)); "."
             Print "You may make substitutions before continuing play."
@@ -1525,6 +1544,7 @@ Sub AccessibleDeadBallMenu (humanTeam, userTakeTO)
             Print "Dead-ball options for "; AccessibleTeamDisplay$(gameTeams$(humanTeam)); "."
         End If
         Call AccessiblePrintGameStatus
+        Call AccessibleCoachingPause
         Print "1. Continue play."
         Print "2. Make a substitution."
         Print "3. Hear the current lineup."
@@ -1532,7 +1552,7 @@ Sub AccessibleDeadBallMenu (humanTeam, userTakeTO)
         Print "5. Change defensive style."
         Print "6. Call timeout."
         Print "7. End this game segment."
-        commandValue$ = AccessibleReadCommand$("Enter choice: ")
+        commandValue$ = AccessibleCoachingCommand$("Enter choice: ")
         Select Case commandValue$
             Case "1", "continue", "play", "enter"
                 Exit Do
@@ -1541,6 +1561,7 @@ Sub AccessibleDeadBallMenu (humanTeam, userTakeTO)
             Case "3", "lineup", "roster"
                 If humanTeam = 0 Then roleName$ = "Visiting" Else roleName$ = "Home"
                 Call AccessiblePrintLineup(humanTeam, roleName$)
+                Call AccessibleCoachingPause
             Case "4", "offense", "offensive style"
                 ignoredChoice = AccessibleChooseOffense%(humanTeam)
             Case "5", "defense", "defensive style", "strategy"
@@ -1554,11 +1575,13 @@ Sub AccessibleDeadBallMenu (humanTeam, userTakeTO)
                 Else
                     Print "Your team has no timeouts remaining."
                 End If
+                Call AccessibleCoachingPause
             Case "7", "end", "quit", "exit", "q"
                 accessibleEngineStopRequested = 1
                 Exit Do
             Case Else
                 Print "Enter a choice from 1 through 7."
+                Call AccessibleCoachingPause
         End Select
     Loop
     accessibleTimeoutMenuPending = 0
@@ -1569,19 +1592,22 @@ End Sub
 Sub AccessibleReplaceFouledOutPlayer (humanTeam, fouledSlot)
 
     outgoingPlayer = lineupIdx(humanTeam, fouledSlot)
-    Cls
     Do
+        Print
         Print players$(humanTeam, outgoingPlayer); " has fouled out."
         Print "Choose a replacement for "; LCase$(AccessibleLineupRole$(fouledSlot)); "."
         Print "A valid replacement is required before play can resume. Back and Cancel are unavailable."
         Print "Available substitutes"
+        availableCount = 0
         For playerIdx = 0 To 13
             If playerActive%(humanTeam, playerIdx) = 1 And playerInLineup%(humanTeam, playerIdx) = 0 And plyrOff_GAME!(humanTeam, playerIdx, 12) < foulsToDQ And players$(humanTeam, playerIdx) <> "" And UCase$(players$(humanTeam, playerIdx)) <> "XXX" Then
+                If availableCount Mod 3 = 0 Then Call AccessibleCoachingPause
+                availableCount = availableCount + 1
                 Print LTrim$(Str$(playerIdx + 1)); ". "; players$(humanTeam, playerIdx); ", "; AccessiblePlayerPosition$(humanTeam, playerIdx); ", fouls "; LTrim$(Str$(plyrOff_GAME!(humanTeam, playerIdx, 12))); "."
             End If
         Next playerIdx
 
-        commandValue$ = AccessibleReadCommand$("Choose a displayed substitute number: ")
+        commandValue$ = AccessibleCoachingCommand$("Choose a displayed substitute number: ")
         selectedPlayer = Val(commandValue$) - 1
         validSelection = 1
         If selectedPlayer < 0 Or selectedPlayer > 13 Then validSelection = 0
@@ -1600,7 +1626,7 @@ Sub AccessibleReplaceFouledOutPlayer (humanTeam, fouledSlot)
     Call ApplySubstitutionRest(humanTeam, outgoingPlayer, selectedPlayer)
     lineupIdx(humanTeam, fouledSlot) = selectedPlayer
     Print players$(humanTeam, selectedPlayer); " replaces "; players$(humanTeam, outgoingPlayer); " as "; LCase$(AccessibleLineupRole$(fouledSlot)); "."
-    commandValue$ = AccessibleReadCommand$("Press Enter to continue: ")
+    commandValue$ = AccessibleCoachingCommand$("Press Enter to continue: ")
 
 End Sub
 
@@ -1610,7 +1636,6 @@ Sub AccessibleDefPlaySafeNormal (teamIdx)
     Dim playerPos(5)
 
     Do
-        Cls
         choiceCount = 0
         For slot = 0 To 4
             If plyrOff_GAME!(teamIdx, lineupIdx(teamIdx, slot), 22) = 50 Then
@@ -1619,13 +1644,14 @@ Sub AccessibleDefPlaySafeNormal (teamIdx)
             End If
         Next slot
         If choiceCount = 0 Then Exit Do
+        Print
         Print "Players currently playing safe who can return to normal defense"
         For choiceIdx = 1 To choiceCount
             slot = playerPos(choiceIdx)
             Print LTrim$(Str$(choiceIdx)); ". "; players$(teamIdx, lineupIdx(teamIdx, slot))
         Next choiceIdx
 
-        commandValue$ = AccessibleReadCommand$("Choose a player number to return to normal defense, or press Enter to continue: ")
+        commandValue$ = AccessibleCoachingCommand$("Choose a player number to return to normal defense, or press Enter to continue: ")
         If commandValue$ = "" Or commandValue$ = "continue" Or commandValue$ = "c" Or commandValue$ = "z" Then Exit Do
         selectedChoice = Val(commandValue$)
         validSelection = 1
@@ -1643,12 +1669,11 @@ Sub AccessibleDefPlaySafeNormal (teamIdx)
             Print players$(teamIdx, selectedPlayer); " will now play normal defense."
             Call StealAdjustments
             dFG_Pct_Adj(teamIdx) = dFG_Pct_Adj(teamIdx) - 1
-            commandValue$ = AccessibleReadCommand$("Press Enter to return to the defensive safety choices: ")
+            commandValue$ = AccessibleCoachingCommand$("Press Enter to return to the defensive safety choices: ")
         End If
     Loop
 
     Do
-        Cls
         choiceCount = 0
         For slot = 0 To 4
             selectedPlayer = lineupIdx(teamIdx, slot)
@@ -1658,13 +1683,14 @@ Sub AccessibleDefPlaySafeNormal (teamIdx)
             End If
         Next slot
         If choiceCount = 0 Then Exit Do
+        Print
         Print "Players in foul trouble who can be made to play safe"
         For choiceIdx = 1 To choiceCount
             slot = playerPos(choiceIdx)
             Print LTrim$(Str$(choiceIdx)); ". "; players$(teamIdx, lineupIdx(teamIdx, slot))
         Next choiceIdx
 
-        commandValue$ = AccessibleReadCommand$("Choose a player number to play safe, or press Enter to continue the game: ")
+        commandValue$ = AccessibleCoachingCommand$("Choose a player number to play safe, or press Enter to continue the game: ")
         If commandValue$ = "" Or commandValue$ = "continue" Or commandValue$ = "c" Or commandValue$ = "z" Then Exit Do
         selectedChoice = Val(commandValue$)
         validSelection = 1
@@ -1682,7 +1708,7 @@ Sub AccessibleDefPlaySafeNormal (teamIdx)
             Print players$(teamIdx, selectedPlayer); " will now play safe."
             Call StealAdjustments
             dFG_Pct_Adj(teamIdx) = dFG_Pct_Adj(teamIdx) + 1
-            commandValue$ = AccessibleReadCommand$("Press Enter to return to the defensive safety choices: ")
+            commandValue$ = AccessibleCoachingCommand$("Press Enter to return to the defensive safety choices: ")
         End If
     Loop
 
@@ -1840,6 +1866,7 @@ Function AccessibleChooseDefense% (gameIdx) Static
         Print "Defensive style for "; AccessibleTeamDisplay$(gameTeams$(gameIdx)); "."
         Print "Current style: "; defStyles$(defStrat(gameIdx)); "."
         For defenseIdx = 0 To 17
+            If defenseIdx Mod 3 = 0 Then Call AccessibleCoachingPause
             Print LTrim$(Str$(defenseIdx + 1)); ". "; defStyles$(defenseIdx); "."
         Next defenseIdx
         If accessibleSetupActive Then
@@ -1850,7 +1877,7 @@ Function AccessibleChooseDefense% (gameIdx) Static
             commandValue$ = AccessibleReadCommand$("Enter choice: ")
         Else
             Print "0. Back without changing style."
-            commandValue$ = AccessibleReadCommand$("Choose a defensive style from 1 through 18, or 0 for Back: ")
+            commandValue$ = AccessibleCoachingCommand$("Choose a defensive style from 1 through 18, or 0 for Back: ")
         End If
         If accessibleSetupActive Then
             If commandValue$ = "99" Or commandValue$ = "cancel" Or commandValue$ = "exit" Then AccessibleChooseDefense% = -1: Exit Function
@@ -1869,12 +1896,13 @@ Function AccessibleChooseDefense% (gameIdx) Static
                 Call CategorizeDefense(gameIdx)
                 Print "Defensive style set to "; defStyles$(selectedDefense); "."
                 AccessibleChooseDefense% = 1
-                If accessibleSetupActive = 0 Then commandValue$ = AccessibleReadCommand$("Press Enter to return to the menu: ")
+                If accessibleSetupActive = 0 Then commandValue$ = AccessibleCoachingCommand$("Press Enter to return to the menu: ")
                 Exit Function
             End If
         Else
             Print "Enter a displayed defensive-style number from 1 through 18, or back."
         End If
+        Call AccessibleCoachingPause
     Loop
 
 End Function
@@ -2034,6 +2062,8 @@ Sub AccessibleShowHelp ()
 
     Print "Accessibility help"
     Print
+    Print "On Windows, open Start Accessible Game.cmd in the project folder for the console menu."
+    Print "Opening HELLO.exe by itself starts the graphical game."
     Print "This is a menu-driven game. Type a menu choice, then press Enter."
     Print
     Print "These are common navigation choices you will see or hear frequently:"
@@ -2047,8 +2077,11 @@ Sub AccessibleShowHelp ()
     Print "Typed commands, such as back, are optional."
     Print
     Print "The game pauses at key points so you can review the text with your screen reader."
-    Print "Play-by-play scrolls as new plays arrive. Press Enter at the continue prompt for the next group."
-    Print "Press Enter when prompted to continue."
+    Print "Play-by-play scrolls across possession changes, with a brief pause after each line."
+    Print "After 1. Pass, choose a receiver if asked. The result and next offensive choices scroll with brief pauses."
+    Print "When the next offensive choices appear, enter your choice directly. No extra Enter is needed."
+    Print "Dead-ball, substitution and defensive menus scroll with brief pauses. No extra Enter presses are needed."
+    Print "At the continue prompt, press Enter once. The game waits a quarter second before continuing."
     Print "During play, offense and defense selections are confirmed before you press Enter to return to the menu."
     Print "Main menu choice 3 opens Schedules and Boxscores; choice 4 exits."
     Print "To resume a season, choose 3, then 2. Select the saved .SCD file in the Windows Open dialog."

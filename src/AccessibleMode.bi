@@ -23,6 +23,8 @@ Declare Sub AccessibleRecordTurnover (teamIdx, reasonCode)
 Declare Sub AccessiblePrintTurnoverDiagnostic ()
 Declare Function AccessibleHtml$ (value$) Static
 Declare Function AccessibleReadCommand$ (promptText$) Static
+Declare Sub AccessibleCoachingPause ()
+Declare Function AccessibleCoachingCommand$ (promptText$) Static
 Declare Sub AccessibleMainMenu ()
 Declare Sub AccessibleShowHelp ()
 Dim Shared accessibleScheduleReading%, accessibleScheduleReadFailed%
@@ -85,6 +87,7 @@ Declare Sub AccessibleReviewStatus (clockOnly)
 Declare Sub AccessiblePrintLineupCondition (teamIdx)
 Declare Sub AccessibleQueuePbp (teamIdx, eventText$)
 Declare Sub AccessibleFlushPbp ()
+Declare Sub AccessiblePrintQueuedPbp (waitForContinue)
 Declare Sub AccessibleStartNarrationDiagnostic ()
 Declare Sub AccessibleStopNarrationDiagnostic ()
 Declare Sub AccessibleDeadBallMenu (humanTeam, userTakeTO)

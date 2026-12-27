@@ -9,16 +9,17 @@ Function AccessibleSubstitutionMenu% (humanTeam, returnContext)
         If returnContext = 2 Then returnLabel$ = "timeout options" Else returnLabel$ = "dead-ball options"
         backLabel$ = returnLabel$
     End If
-    Cls
     Do
+        Print
         Print "Current lineup for "; AccessibleTeamDisplay$(gameTeams$(humanTeam)); "."
         For slot = 0 To 4
+            If slot = 3 Then Call AccessibleCoachingPause
             playerIdx = lineupIdx(humanTeam, slot)
             Print LTrim$(Str$(slot + 1)); ". "; AccessibleLineupRole$(slot); ": "; players$(humanTeam, playerIdx); ", fouls "; LTrim$(Str$(plyrOff_GAME!(humanTeam, playerIdx, 12))); ", stamina "; LTrim$(Str$(playerStamina%(humanTeam, playerIdx))); "."
         Next slot
         Print "0. Back to "; backLabel$; "."
         Print "99. Cancel substitution and return to "; returnLabel$; "."
-        commandValue$ = AccessibleReadCommand$("Choose the lineup position to replace: ")
+        commandValue$ = AccessibleCoachingCommand$("Choose the lineup position to replace: ")
         If commandValue$ = "0" Or commandValue$ = "back" Then Exit Function
         If commandValue$ = "99" Or commandValue$ = "cancel" Then AccessibleSubstitutionMenu% = -1: Exit Function
         selectedSlot = Val(commandValue$) - 1
@@ -32,6 +33,7 @@ Function AccessibleSubstitutionMenu% (humanTeam, returnContext)
                 availableCount = 0
                 For playerIdx = 0 To 13
                     If playerActive%(humanTeam, playerIdx) = 1 And playerInLineup%(humanTeam, playerIdx) = 0 And plyrOff_GAME!(humanTeam, playerIdx, 12) < foulsToDQ And players$(humanTeam, playerIdx) <> "" And UCase$(players$(humanTeam, playerIdx)) <> "XXX" Then
+                        If availableCount Mod 3 = 0 Then Call AccessibleCoachingPause
                         availableCount = availableCount + 1
                         Print LTrim$(Str$(playerIdx + 1)); ". "; players$(humanTeam, playerIdx); ", "; AccessiblePlayerPosition$(humanTeam, playerIdx); ", fouls "; LTrim$(Str$(plyrOff_GAME!(humanTeam, playerIdx, 12))); ", stamina "; LTrim$(Str$(playerStamina%(humanTeam, playerIdx))); "."
                     End If
@@ -39,7 +41,7 @@ Function AccessibleSubstitutionMenu% (humanTeam, returnContext)
                 If availableCount = 0 Then Print "No eligible substitutes are available. Choose Back or Cancel."
                 Print "0. Back to choosing the player to replace."
                 Print "99. Cancel substitution and return to "; returnLabel$; "."
-                commandValue$ = AccessibleReadCommand$("Choose a displayed substitute number: ")
+                commandValue$ = AccessibleCoachingCommand$("Choose a displayed substitute number: ")
                 If commandValue$ = "0" Or commandValue$ = "back" Then Exit Do
                 If commandValue$ = "99" Or commandValue$ = "cancel" Then AccessibleSubstitutionMenu% = -1: Exit Function
                 selectedPlayer = Val(commandValue$) - 1
@@ -53,7 +55,11 @@ Function AccessibleSubstitutionMenu% (humanTeam, returnContext)
                     lineupIdx(humanTeam, selectedSlot) = selectedPlayer
                     Print players$(humanTeam, selectedPlayer); " replaces "; players$(humanTeam, outgoingPlayer); " as "; LCase$(AccessibleLineupRole$(selectedSlot)); "."
                     If AccessiblePlayerMatchesRole%(humanTeam, selectedPlayer, selectedSlot) = 0 Then Print "Warning: the substitute's recorded position does not match this lineup role."
-                    If returnContext <> 1 Then commandValue$ = AccessibleReadCommand$("Press Enter to continue: ")
+                    If returnContext = 1 Then
+                        Call AccessibleCoachingPause
+                    Else
+                        commandValue$ = AccessibleCoachingCommand$("Press Enter to continue: ")
+                    End If
                     AccessibleSubstitutionMenu% = 1
                     Exit Function
                 Else
@@ -81,7 +87,7 @@ Sub AccessibleHalftimeSubstitution ()
         Print "2. Home team."
         Print "0. Back to "; periodLabel$; " options."
         Print "99. Cancel substitution and return to "; periodLabel$; " options."
-        commandValue$ = AccessibleReadCommand$("Enter choice: ")
+        commandValue$ = AccessibleCoachingCommand$("Enter choice: ")
         humanTeam = -1
         Select Case commandValue$
             Case "1", "visitor", "visiting": humanTeam = 0
