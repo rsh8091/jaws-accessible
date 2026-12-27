@@ -1,5 +1,6 @@
 # Project instructions
 
+- Keep all project work inside the sandbox, including builds and tests. When the user requests a commit or push, Git staging, committing, and pushing the requested changes may run outside the sandbox if necessary. This exception applies only to Git operations.
 - Keep Exit as the last numbered choice in the accessible main menu. Insert new main-menu features immediately before Exit and update its number, help, and tests.
 
 - Always build the game to `bin\HELLO.exe`.

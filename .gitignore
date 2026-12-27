@@ -15,6 +15,12 @@ bin/accessible-boxscore.html
 bin/accessible-narration.log
 bin/BASK.*
 bin/COLBBTMS.*
+# Local schedules, saved results, and cumulative season statistics
+/bin/Schedules/
+/bin/*.SCD
+/bin/*.SCD.stats/
+/bin/Stats/
+/bin/Leaders/
 bin/TICKER
 doc/*.odt
 src/*.mp3
