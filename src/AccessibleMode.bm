@@ -422,6 +422,13 @@ Sub AccessibleMainMenu ()
     Print
 
     If IsAccessibleBoxscoreTestMode% = 1 Then
+        'QB64 starts in the executable folder. Never write fixture HTML over a real game.
+        practiceFolder$ = Environ$("COURTSIDE_BOXSCORE_TEST_DIR")
+        If practiceFolder$ = "" Then
+            practiceFolder$ = "boxscore-practice"
+            If _DirExists(practiceFolder$) = 0 Then MkDir practiceFolder$
+        End If
+        ChDir practiceFolder$
         Print "Accessible box score test mode."
         Call AccessibleLoadBoxscoreFixture
         If IsAccessibleBoxscoreHtmlTestMode% = 1 Then
@@ -448,8 +455,13 @@ Sub AccessibleMainMenu ()
             Print "Exiting Courtside College Basketball."
             Exit Sub
         Else
+            'Exercise the scheduled menu label without loading or saving a season.
+            For boxArg% = 1 To _CommandCount
+                If LCase$(Command$(boxArg%)) = "--boxscore-scheduled" Then accessibleScheduledGame% = 1
+            Next boxArg%
             Call AccessiblePrintRegulationSummary
             Call AccessiblePostgameMenu
+            accessibleScheduledGame% = 0
             Print
             Print "Box score test complete. Returning to the accessible main menu."
             Print
@@ -715,7 +727,7 @@ Sub AccessiblePrintRegulationSummary ()
     End If
     Print "Timeouts remaining: "; AccessibleTeamDisplay$(gameTeams$(0)); " "; LTrim$(Str$(timeouts(0))); ", "; AccessibleTeamDisplay$(gameTeams$(1)); " "; LTrim$(Str$(timeouts(1))); "."
     Print "The game is over."
-    commandValue$ = AccessibleReadCommand$("Press Enter to continue to postgame options: ")
+    commandValue$ = AccessibleCoachingCommand$("Press Enter to continue to postgame options: ")
 
 End Sub
 
@@ -783,18 +795,23 @@ End Function
 Sub AccessiblePostgameMenu ()
 
     Do
-        Cls
+        'Append the menu on return so the screen reader sees new console lines.
+        Print
         Print "Postgame options."
+        Call AccessibleCoachingPause
         Print "1. Hear the game summary."
         Print "2. Hear the visiting team box score."
         Print "3. Hear the home team box score."
+        Call AccessibleCoachingPause
         Print "4. Create the HTML box score and open the folder containing it."
         If accessibleScheduledGame% Then Print "5. Continue to save the schedule result." Else Print "5. Return to the main menu."
-        commandValue$ = AccessibleReadCommand$("Enter choice: ")
+        commandValue$ = AccessibleCoachingCommand$("Enter choice, or press Enter to repeat postgame options: ")
         Select Case commandValue$
+            Case "", "repeat"
+                _Continue
             Case "1"
                 Call AccessiblePrintGameSummary
-                commandValue$ = AccessibleReadCommand$("Press Enter to return to postgame options: ")
+                commandValue$ = AccessibleCoachingCommand$("Press Enter to return to postgame options: ")
             Case "2"
                 Call AccessibleTeamBoxscoreMenu(0)
             Case "3"
@@ -831,8 +848,9 @@ Sub AccessibleOpenHtmlBoxscore ()
         Case Else
             launchCommand$ = "xdg-open " + Chr$(34) + _CWD$ + Chr$(34)
     End Select
-    Shell _DontWait launchCommand$
-    commandValue$ = AccessibleReadCommand$("After reviewing accessible-boxscore.html, return to the game and press Enter to continue: ")
+    Print "After reviewing accessible-boxscore.html, return to Courtside with Alt+Tab."
+    If IsAccessibleTestMode% = 0 Then Shell _DontWait launchCommand$
+    commandValue$ = AccessibleCoachingCommand$("Press Enter to hear postgame options: ")
 
 End Sub
 
@@ -948,14 +966,14 @@ End Sub
 Sub AccessibleTeamBoxscoreMenu (teamIdx)
 
     Do
-        Cls
+        Print
         Print AccessibleTeamDisplay$(gameTeams$(teamIdx)); " box score."
         Print "1. Hear team totals."
         Print "2. Hear player statistics."
         Print "3. Hear the player list."
         Print "4. Hear the other team."
         Print "5. Return to postgame options."
-        commandValue$ = AccessibleReadCommand$("Enter choice: ")
+        commandValue$ = AccessibleCoachingCommand$("Enter choice: ")
         Select Case commandValue$
             Case "1"
                 Call AccessiblePrintTeamTotals(teamIdx)
@@ -2101,6 +2119,8 @@ Sub AccessibleShowHelp ()
     Print "The extracted schedule keeps results and sets your team to human control. Choose 1 after saving to review it."
     Print "In an unplayed game's details, choose 4 to play. Review lineups and strategies, then confirm tipoff."
     Print "For human play, choose 1 to coach and select shots as in a single game, 2 to coach only, or 98 to keep the current role."
+    Print "Postgame options scroll after a box score. Press Enter at the postgame prompt to repeat the choices."
+    Print "After option 4 opens the HTML box score folder, use Alt+Tab to return to Courtside and press Enter."
     Print "After a completed game, choose 5 in postgame options, then 1 to save its score to the schedule."
     Print "Canceling setup or ending an unfinished game leaves the schedule unchanged. Completed games cannot be replayed here."
     Print "Choose 0 to go back or 99 to return to the main menu."
