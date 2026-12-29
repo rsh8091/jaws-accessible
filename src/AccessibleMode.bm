@@ -421,6 +421,23 @@ Sub AccessibleMainMenu ()
     Print "All choices can be entered as a number or a word."
     Print
 
+    For testArg% = 1 To _CommandCount
+        If LCase$(Command$(testArg%)) = "--accessible-defense-test" Then
+            gameTeams$(1) = "SYRACUSE"
+            defStrat(1) = 0
+            currHalf = 1: gameClock! = 600
+            Print "Defensive style practice. No game or season will be changed."
+            Do
+                Print "5. Change defensive style."
+                Print "0. Exit practice."
+                practiceChoice$ = AccessibleCoachingCommand$("Enter choice: ")
+                If practiceChoice$ = "0" Or practiceChoice$ = "" Then Exit Do
+                If practiceChoice$ = "5" Then ignoredChoice = AccessibleChooseDefense%(1)
+            Loop
+            Exit Sub
+        End If
+    Next testArg%
+
     If IsAccessibleBoxscoreTestMode% = 1 Then
         'QB64 starts in the executable folder. Never write fixture HTML over a real game.
         practiceFolder$ = Environ$("COURTSIDE_BOXSCORE_TEST_DIR")
@@ -1883,8 +1900,11 @@ Function AccessibleChooseDefense% (gameIdx) Static
         Print
         Print "Defensive style for "; AccessibleTeamDisplay$(gameTeams$(gameIdx)); "."
         Print "Current style: "; defStyles$(defStrat(gameIdx)); "."
+        'Separate the current style from the first numbered choice, which
+        'can repeat the same words. Keep the shorter gaps between later groups.
+        If accessiblePauseEvents = 1 And accessibleSetupActive = 0 Then _Delay .5
         For defenseIdx = 0 To 17
-            If defenseIdx Mod 3 = 0 Then Call AccessibleCoachingPause
+            If defenseIdx > 0 And defenseIdx Mod 3 = 0 Then Call AccessibleCoachingPause
             Print LTrim$(Str$(defenseIdx + 1)); ". "; defStyles$(defenseIdx); "."
         Next defenseIdx
         If accessibleSetupActive Then
@@ -2099,6 +2119,7 @@ Sub AccessibleShowHelp ()
     Print "After 1. Pass, choose a receiver if asked. The result and next offensive choices scroll with brief pauses."
     Print "When the next offensive choices appear, enter your choice directly. No extra Enter is needed."
     Print "Dead-ball, substitution and defensive menus scroll with brief pauses. No extra Enter presses are needed."
+    Print "During play, the game waits half a second after the current defense before listing choice 1."
     Print "At the continue prompt, press Enter once. The game waits a quarter second before continuing."
     Print "During play, offense and defense selections are confirmed before you press Enter to return to the menu."
     Print "Main menu choice 3 opens Schedules and Boxscores; choice 4 exits."
